@@ -20,4 +20,22 @@
     <PackageReference Include="SPTushonka.Modules" Version="5.0.0" IncludeAssets="compile" PrivateAssets="all" />
   </ItemGroup>
 
+	<Target Name="PackBepInExArchive" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+		<PropertyGroup>
+			<_StageDir>$(IntermediateOutputPath)hanb_pkg\</_StageDir>
+			<_PluginDir>$(_StageDir)BepInEx\plugins\HANB\</_PluginDir>
+			<_ArchiveOutDir>$(ProjectDir)Release\</_ArchiveOutDir>
+			<_OutputZip>$(_ArchiveOutDir)$(AssemblyName).zip</_OutputZip>
+		</PropertyGroup>
+
+		<RemoveDir Directories="$(_StageDir)" />
+		<MakeDir Directories="$(_PluginDir)" />
+		<MakeDir Directories="$(_ArchiveOutDir)" />
+
+		<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(_PluginDir)" />
+		<Copy SourceFiles="$(ProjectDir)LICENSE.md" DestinationFolder="$(_PluginDir)" Condition="Exists('$(ProjectDir)LICENSE.md')" />
+
+		<ZipDirectory SourceDirectory="$(_StageDir)" DestinationFile="$(_OutputZip)" Overwrite="true" />
+	</Target>
+
 </Project>
