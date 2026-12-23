@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
-using HarmonyLib;
+using Il2CppInterop.Runtime.Attributes;
+using Il2CppInterop.Runtime.InteropTypes;
 using UnityEngine;
 using static EFT.Player;
 
@@ -12,14 +13,19 @@ internal sealed class HANB_Component : MonoBehaviour
 {
     private LocalPlayer _player;
 
+    public HANB_Component(IntPtr pointer) : base(pointer)
+    {
+    }
+
     private void Awake()
     {
-        _player = (LocalPlayer)Singleton<GameWorld>.Instance.MainPlayer;
+        _player = Singleton<GameWorld>.Instance.MainPlayer?.TryCast<LocalPlayer>();
 
         if (_player == null)
         {
             HANB_Plugin.HANB_Logger.LogError("Unable to find LocalPlayer, destroying module.");
             Destroy(this);
+            return;
         }
 
         if (!_player.IsYourPlayer)
@@ -47,7 +53,8 @@ internal sealed class HANB_Component : MonoBehaviour
         }
     }
 
-    private void FixHandsController(Player player)
+    [HideFromIl2Cpp]
+    private static void FixHandsController(Player player)
     {
         var inventoryController = player.InventoryController;
         if (inventoryController != null)
@@ -56,7 +63,10 @@ internal sealed class HANB_Component : MonoBehaviour
             if (length > 0)
             {
                 var args = new ItemEventArgs[length];
-                inventoryController.ActiveEvents.CopyTo(args);
+                for (var i = 0; i < length; i++)
+                {
+                    args[i] = inventoryController.ActiveEvents[i];
+                }
                 foreach (var queuedEvent in args)
                 {
                     inventoryController.RemoveActiveEvent(queuedEvent);
@@ -66,36 +76,37 @@ internal sealed class HANB_Component : MonoBehaviour
 
             var handsController = player.HandsController;
 
-            if (handsController is FirearmController currentFirearmController)
+            var currentFirearmController = handsController?.TryCast<FirearmController>();
+
+            if (currentFirearmController is not null)
             {
-                player.MovementContext.OnStateChanged -= currentFirearmController.StateChangedHandler;
-                player.Physical.OnSprintStateChangedEvent -= currentFirearmController.SprintStateChangedEvent;
+                var movementContext = player.MovementContext;
+                movementContext.OnStateChangedField = DetachHandlers(movementContext.OnStateChangedField, currentFirearmController);
+                var physical = player.Physical;
+                physical.OnSprintStateChangedEventField = DetachHandlers(physical.OnSprintStateChangedEventField, currentFirearmController);
                 currentFirearmController.RemoveBallisticCalculator();
             }
 
             try
             {
-                player.SpawnController(player.CG_Proceed());
+                player.SpawnController(EmptyHandsController.CreateController<EmptyHandsController>(player));
             }
             catch (Exception ex)
             {
-                HANB_Plugin.HANB_Logger.LogWarning("Stopped exception when spawning controller. InnerException: " + ex.InnerException);
+                HANB_Plugin.HANB_Logger.LogWarning("Stopped exception when spawning controller: " + ex);
             }
 
             if (player.LastEquippedWeaponOrKnifeItem != null)
             {
                 ItemManipulator.Discard(player.LastEquippedWeaponOrKnifeItem, inventoryController, true);
+            }
 
-                player.ProcessStatus = EProcessStatus.None;
-                player.TrySetLastEquippedWeapon();
-            }
-            else
-            {
-                player.ProcessStatus = EProcessStatus.None;
-                player.SetFirstAvailableItem((result) => { });
-            }
+            player.ProcessStatus = EProcessStatus.None;
+
+            player.TrySetLastEquippedWeapon();
 
             player.SetInventoryOpened(false);
+
             handsController?.Destroy();
 
             if (handsController != null)
@@ -103,17 +114,35 @@ internal sealed class HANB_Component : MonoBehaviour
                 Destroy(handsController);
             }
 
-            // This fixes a null ref error
-            if (player.HandsController is FirearmController firearmController && firearmController.Weapon != null)
+            var firearmController = player.HandsController?.TryCast<FirearmController>();
+            if (firearmController != null && firearmController.Weapon != null)
             {
-                Traverse.Create(player.ProceduralWeaponAnimation)
-                    .Field("_firearmAnimationData")
-                    .SetValue(firearmController);
+                player.ProceduralWeaponAnimation._firearmAnimationData = firearmController;
             }
         }
         else
         {
             HANB_Plugin.HANB_Logger.LogError("FixHandsController: could not find '_inventoryController' field!");
         }
+    }
+
+    [HideFromIl2Cpp]
+    private static T DetachHandlers<T>(T handlers, Il2CppObjectBase target) where T : Il2CppSystem.Delegate
+    {
+        if (handlers == null)
+        {
+            return null;
+        }
+
+        Il2CppSystem.Delegate remaining = handlers;
+        foreach (var handler in handlers.GetInvocationList())
+        {
+            if (handler.m_target != null && handler.m_target.Pointer == target.Pointer)
+            {
+                remaining = Il2CppSystem.Delegate.Remove(remaining, handler);
+            }
+        }
+
+        return remaining?.Cast<T>();
     }
 }
