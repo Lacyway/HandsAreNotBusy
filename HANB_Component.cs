@@ -96,17 +96,7 @@ internal sealed class HANB_Component : MonoBehaviour
                 HANB_Plugin.HANB_Logger.LogWarning("Stopped exception when spawning controller: " + ex);
             }
 
-            if (player.LastEquippedWeaponOrKnifeItem != null)
-            {
-                ItemManipulator.Discard(player.LastEquippedWeaponOrKnifeItem, inventoryController, true);
-            }
-
-            player.ProcessStatus = EProcessStatus.None;
-
-            player.TrySetLastEquippedWeapon();
-
-            player.SetInventoryOpened(false);
-
+            // Destroying a controller clears the sights of the weapon in hand, so this has to run before the next one is drawn
             handsController?.Destroy();
 
             if (handsController != null)
@@ -114,11 +104,18 @@ internal sealed class HANB_Component : MonoBehaviour
                 Destroy(handsController);
             }
 
-            var firearmController = player.HandsController?.TryCast<FirearmController>();
-            if (firearmController != null && firearmController.Weapon != null)
+            // Discard throws for a weapon that is no longer in any inventory
+            var lastEquippedItem = player.LastEquippedWeaponOrKnifeItem;
+            if (lastEquippedItem?.CurrentAddress != null)
             {
-                player.ProceduralWeaponAnimation._firearmAnimationData = firearmController;
+                ItemManipulator.Discard(lastEquippedItem, inventoryController, true);
             }
+
+            player.ProcessStatus = EProcessStatus.None;
+
+            player.TrySetLastEquippedWeapon();
+
+            player.SetInventoryOpened(false);
         }
         else
         {

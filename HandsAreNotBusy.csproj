@@ -14,26 +14,10 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <SPTPath Condition="'$(SPTPath)' == ''">$(MSBuildProjectDirectory)\..\..\SPT 5</SPTPath>
-    <BepInExCore>$(SPTPath)\BepInEx\core</BepInExCore>
-    <Il2CppAnalyzerDir Condition="'$(Il2CppAnalyzerDir)' == ''">$(NuGetPackageRoot)sptushonka.analyzers.il2cpp\1.3.5.1-48982.7\analyzers\dotnet\cs</Il2CppAnalyzerDir>
-  </PropertyGroup>
-
   <ItemGroup>
-    <Reference Include="$(BepInExCore)\BepInEx.Core.dll" Private="false" />
-    <Reference Include="$(BepInExCore)\BepInEx.Unity.IL2CPP.dll" Private="false" />
-    <Reference Include="$(BepInExCore)\BepInEx.Unity.Common.dll" Private="false" />
-    <Reference Include="$(BepInExCore)\0Harmony.dll" Private="false" />
-    <Reference Include="$(BepInExCore)\Il2CppInterop.Runtime.dll" Private="false" />
-    <Reference Include="$(BepInExCore)\Il2CppInterop.Common.dll" Private="false" />
-    <Reference Include="$(SPTPath)\BepInEx\plugins\sptushonka\SPTushonka.Reflection.dll" Private="false" />
-
-    <Reference Include="$(SPTPath)\BepInEx\interop\*.dll" Private="false" />
-  </ItemGroup>
-
-  <ItemGroup Condition="Exists('$(Il2CppAnalyzerDir)')">
-    <Analyzer Include="$(Il2CppAnalyzerDir)\*.dll" />
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" PrivateAssets="all" />
+    <PackageReference Include="EscapeFromTushonka.GameLibs" Version="1.3.5.1-*" PrivateAssets="all" />
+    <PackageReference Include="SPTushonka.Modules" Version="5.0.0" IncludeAssets="compile" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
